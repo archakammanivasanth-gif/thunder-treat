@@ -1,0 +1,102 @@
+{% extends "base.html" %}
+{% block title %}Partner Theatres — Movie Magic{% endblock %}
+
+{% block content %}
+<section class="section">
+  <div class="container">
+    <div class="section-header">
+      <div>
+        <div class="section-eyebrow">Cinema Directory</div>
+        <h1 class="section-title">Partner Theatres &amp; Screens</h1>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:0.6rem;align-items:center;">
+        <input type="text" id="theatreSearch" class="field-input" style="width:240px;" placeholder="Search cinema or area...">
+        <select id="amenityFilter" class="field-select" style="width:170px;">
+          <option value="all">All Amenities</option>
+          <option value="IMAX">IMAX</option>
+          <option value="4DX">4DX</option>
+          <option value="Dolby Atmos">Dolby Atmos</option>
+          <option value="Recliner">Recliner</option>
+          <option value="Valet Parking">Valet Parking</option>
+        </select>
+      </div>
+    </div>
+
+    <div id="theatresDirectory" style="display:flex;flex-direction:column;gap:1.4rem;">
+      <div style="text-align:center;padding:3rem;"><span class="spinner"></span></div>
+    </div>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(() => {
+  async function loadTheatres() {
+    const city = MM.getSelectedCity();
+    const q = document.getElementById("theatreSearch").value.trim();
+    const amenity = document.getElementById("amenityFilter").value;
+    const params = new URLSearchParams({ include_shows: "1" });
+    if (city && city !== "all") params.set("city", city);
+    if (q) params.set("q", q);
+    if (amenity !== "all") params.set("amenity", amenity);
+
+    try {
+      const res = await MM.api(`/api/theatres?${params.toString()}`);
+      const el = document.getElementById("theatresDirectory");
+      if (!res.theatres.length) {
+        el.innerHTML = `<div class="empty-state">No theatres found matching your criteria. Try switching to <strong>All Cities</strong>.</div>`;
+        return;
+      }
+      el.innerHTML = res.theatres.map((t) => {
+        const groupedByMovie = {};
+        (t.shows || []).forEach((s) => {
+          if (!groupedByMovie[s.movie_id]) {
+            groupedByMovie[s.movie_id] = { title: s.movie_title, shows: [] };
+          }
+          if (groupedByMovie[s.movie_id].shows.length < 4) {
+            groupedByMovie[s.movie_id].shows.push(s);
+          }
+        });
+        return `
+          <div class="card" style="padding:1.6rem;">
+            <div style="display:flex;justify-content:space-between;align-items:start;flex-wrap:wrap;gap:1rem;margin-bottom:0.9rem;">
+              <div>
+                <div style="display:flex;align-items:center;gap:0.65rem;flex-wrap:wrap;">
+                  <h2 style="font-size:1.35rem;">${MM.escapeHtml(t.name)}</h2>
+                  <span class="rating-badge">★ ${t.rating}</span>
+                </div>
+                <p style="font-size:0.88rem;color:var(--text-soft);margin-top:0.2rem;">${MM.escapeHtml(t.address)}</p>
+                <p style="font-size:0.78rem;color:var(--text-muted);margin-top:0.15rem;">📞 ${MM.escapeHtml(t.phone || "N/A")} · ${(t.screens || []).length} Auditoriums</p>
+              </div>
+              <div style="display:flex;flex-wrap:wrap;gap:0.35rem;">
+                ${(t.amenities || []).map((a) => `<span class="pill pill-gold">${MM.escapeHtml(a)}</span>`).join("")}
+              </div>
+            </div>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:0.9rem;margin-top:1rem;padding-top:1rem;border-top:1px solid var(--border);">
+              ${Object.entries(groupedByMovie).slice(0, 3).map(([mid, mv]) => `
+                <div style="background:rgba(7,9,15,0.5);border:1px solid var(--border);border-radius:12px;padding:0.9rem;">
+                  <a href="/movies/${MM.escapeHtml(mid)}" style="font-weight:700;font-size:0.95rem;">${MM.escapeHtml(mv.title)}</a>
+                  <div class="showtime-slots" style="margin-top:0.65rem;">
+                    ${mv.shows.map((s) => `
+                      <a href="/book/${MM.escapeHtml(s.show_id)}" class="slot-btn" style="padding:0.42rem 0.72rem;">
+                        <span class="slot-time" style="font-size:0.8rem;">${MM.escapeHtml(s.show_time)}</span>
+                        <span class="slot-meta">${MM.escapeHtml(s.format)}</span>
+                      </a>`).join("")}
+                  </div>
+                </div>`).join("") || `<div style="color:var(--text-muted);font-size:0.86rem;">No upcoming shows scheduled yet.</div>`}
+            </div>
+          </div>`;
+      }).join("");
+    } catch (err) {
+      MM.toast(err.message, "error");
+    }
+  }
+
+  document.getElementById("theatreSearch").addEventListener("input", loadTheatres);
+  document.getElementById("amenityFilter").addEventListener("change", loadTheatres);
+  window.addEventListener("mm:citychange", loadTheatres);
+  loadTheatres();
+})();
+</script>
+{% endblock %}

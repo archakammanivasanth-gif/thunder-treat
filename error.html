@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}{{ code }} — {{ title }} | Movie Magic{% endblock %}
+{% block content %}
+<section class="section">
+  <div class="container" style="max-width:600px;text-align:center;padding:4rem 1rem;">
+    <div style="font-family:'Cinzel',serif;font-size:5rem;font-weight:800;color:var(--gold);line-height:1;">{{ code }}</div>
+    <h1 style="margin:0.75rem 0 0.65rem;">{{ title }}</h1>
+    <p style="color:var(--text-soft);margin-bottom:2rem;">{{ message }}</p>
+    <a href="{{ url_for('index') }}" class="btn btn-primary btn-lg">Return to Marquee</a>
+  </div>
+</section>
+{% endblock %}

@@ -1,0 +1,377 @@
+{% extends "base.html" %}
+{% block title %}Select Seats — {{ movie.title }} | Movie Magic{% endblock %}
+
+{% block content %}
+<section class="section" style="padding-top:2rem;">
+  <div class="container">
+    <!-- Show Header Strip -->
+    <div class="card" style="margin-bottom:1.75rem;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:1rem;">
+      <div style="display:flex;align-items:center;gap:1rem;">
+        <img src="{{ movie.poster_url }}" alt="{{ movie.title }}" style="width:58px;height:86px;object-fit:cover;border-radius:10px;border:1px solid var(--border);">
+        <div>
+          <a href="/movies/{{ movie.movie_id }}" style="font-size:0.78rem;color:var(--gold);">← Back to movie details</a>
+          <h1 style="font-size:1.45rem;margin-top:0.15rem;">{{ movie.title }}</h1>
+          <div style="display:flex;flex-wrap:wrap;gap:0.45rem;margin-top:0.35rem;font-size:0.84rem;color:var(--text-soft);">
+            <span>{{ theatre.name }}</span> •
+            <span>{{ show.screen_name }}</span> •
+            <span>{{ show.show_date }} · <strong style="color:var(--gold-bright);">{{ show.show_time }}</strong></span>
+          </div>
+        </div>
+      </div>
+      <div style="display:flex;gap:0.45rem;flex-wrap:wrap;">
+        <span class="pill pill-gold">{{ show.format }}</span>
+        <span class="pill pill-sky">{{ show.language }}</span>
+        <span class="pill">{{ movie.certificate }}</span>
+      </div>
+    </div>
+
+    <div class="booking-layout">
+      <!-- Left: Seat Map + Snacks -->
+      <div>
+        <div class="card" style="margin-bottom:1.5rem;">
+          <div class="screen-stage">
+            <div class="screen-arc"></div>
+            <div class="screen-label">All eyes this way · Screen</div>
+          </div>
+
+          <div class="seat-map-wrap" id="seatMapContainer">
+            <div style="text-align:center;padding:2rem;"><span class="spinner"></span></div>
+          </div>
+
+          <div class="seat-legend">
+            <span class="legend-item"><span class="legend-box plat"></span> Platinum</span>
+            <span class="legend-item"><span class="legend-box"></span> Available</span>
+            <span class="legend-item"><span class="legend-box sel"></span> Selected</span>
+            <span class="legend-item"><span class="legend-box occ"></span> Booked</span>
+          </div>
+        </div>
+
+        <!-- Optional Snacks -->
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem;">
+            <div>
+              <h3 style="font-size:1.1rem;">🍿 Grab a Bite (Optional)</h3>
+              <p style="font-size:0.82rem;color:var(--text-muted);">Skip the interval queue — ready at your auditorium desk.</p>
+            </div>
+            <span class="pill pill-gold">Combo Savings</span>
+          </div>
+          <div id="snacksGrid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:0.85rem;"></div>
+        </div>
+      </div>
+
+      <!-- Right: Checkout Summary -->
+      <aside class="summary-card">
+        <h3 style="font-size:1.2rem;margin-bottom:1rem;">Booking Summary</h3>
+
+        <div style="margin-bottom:1rem;">
+          <div style="font-size:0.78rem;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.08em;">Selected Seats (<span id="seatCount">0</span>/8)</div>
+          <div id="selectedSeatsChips" style="display:flex;flex-wrap:wrap;gap:0.35rem;margin-top:0.45rem;min-height:28px;">
+            <span style="font-size:0.84rem;color:var(--text-muted);">Tap seats on the map to begin.</span>
+          </div>
+        </div>
+
+        <!-- Promo Code -->
+        <div style="margin-bottom:1.1rem;">
+          <label class="field-label" for="promoInput">Promo Code</label>
+          <div style="display:flex;gap:0.45rem;">
+            <input type="text" id="promoInput" class="field-input" placeholder="MAGIC10 / FIRSTSHOW" style="text-transform:uppercase;">
+            <button type="button" class="btn btn-secondary btn-sm" id="applyPromoBtn">Apply</button>
+          </div>
+          <div id="promoMsg" style="font-size:0.76rem;margin-top:0.3rem;color:var(--text-muted);">Try: MAGIC10, WEEKEND20, or FIRSTSHOW</div>
+        </div>
+
+        <!-- Cost Breakdown -->
+        <div style="border-top:1px solid var(--border);padding-top:0.75rem;margin-bottom:1rem;">
+          <div class="summary-line"><span>Tickets</span><span id="sumTickets">₹0</span></div>
+          <div class="summary-line"><span>Snacks &amp; Combos</span><span id="sumSnacks">₹0</span></div>
+          <div class="summary-line" id="discountRow" style="display:none;color:#6ee7b7;"><span>Promo Discount</span><span id="sumDiscount">-₹0</span></div>
+          <div class="summary-line"><span>Convenience Fee</span><span id="sumFee">₹0</span></div>
+          <div class="summary-line"><span>GST (18% on fee)</span><span id="sumTax">₹0</span></div>
+          <div class="summary-line total"><span>Total Payable</span><span id="sumTotal">₹0</span></div>
+        </div>
+
+        <!-- Attendee Details -->
+        <form id="checkoutForm" style="display:flex;flex-direction:column;gap:0.75rem;">
+          <div>
+            <label class="field-label" for="custName">Full Name</label>
+            <input type="text" id="custName" class="field-input" placeholder="Attendee name" value="{{ current_user.name if current_user else '' }}" required>
+          </div>
+          <div>
+            <label class="field-label" for="custEmail">Email (for E-Ticket &amp; SNS Alert)</label>
+            <input type="email" id="custEmail" class="field-input" placeholder="you@example.com" value="{{ current_user.email if current_user else '' }}" required>
+          </div>
+          <div>
+            <label class="field-label" for="custPhone">Mobile Number</label>
+            <input type="tel" id="custPhone" class="field-input" placeholder="+91 98200 00000" value="{{ current_user.phone if current_user else '' }}">
+          </div>
+          <div>
+            <label class="field-label">Payment Method (Simulated)</label>
+            <div class="payment-methods" id="paymentMethods">
+              <button type="button" class="pay-option active" data-pay="UPI">UPI</button>
+              <button type="button" class="pay-option" data-pay="Card">Card</button>
+              <button type="button" class="pay-option" data-pay="NetBanking">NetBanking</button>
+            </div>
+          </div>
+          <button type="submit" class="btn btn-primary btn-lg" id="confirmBookingBtn" style="width:100%;margin-top:0.35rem;" disabled>
+            Confirm &amp; Pay
+          </button>
+          <p style="font-size:0.72rem;color:var(--text-muted);text-align:center;">
+            Payment is simulated for demo purposes. No real card details required.
+          </p>
+        </form>
+      </aside>
+    </div>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(() => {
+  const showId = {{ show.show_id|tojson }};
+  let state = {
+    show: null,
+    screen: null,
+    snacks: [],
+    selectedSeats: [],
+    snackQty: {},
+    feePerTicket: 32,
+    gstRate: 0.18,
+    appliedPromo: null,
+    paymentMethod: "UPI",
+  };
+
+  function seatTierForRow(row) {
+    const tiers = (state.screen && state.screen.seat_tiers) || {};
+    for (const [name, rows] of Object.entries(tiers)) {
+      if (rows.includes(row)) return name;
+    }
+    return "silver";
+  }
+
+  function seatPrice(code) {
+    const row = code.replace(/\d+/g, "");
+    const tier = seatTierForRow(row);
+    return Number((state.show.prices && state.show.prices[tier]) || 280);
+  }
+
+  function calcSubtotals() {
+    const tickets = state.selectedSeats.reduce((acc, s) => acc + seatPrice(s), 0);
+    let snacks = 0;
+    state.snacks.forEach((sn) => {
+      snacks += (state.snackQty[sn.snack_id] || 0) * sn.price;
+    });
+    return { tickets, snacks, subtotal: tickets + snacks };
+  }
+
+  function updateSummary() {
+    const { tickets, snacks, subtotal } = calcSubtotals();
+    let discount = 0;
+    if (state.appliedPromo && subtotal >= state.appliedPromo.min_subtotal) {
+      discount = state.appliedPromo.discount;
+    }
+    const fee = state.selectedSeats.length * state.feePerTicket;
+    const tax = Math.round(fee * state.gstRate);
+    const total = Math.max(0, subtotal - discount + fee + tax);
+
+    document.getElementById("seatCount").textContent = state.selectedSeats.length;
+    document.getElementById("selectedSeatsChips").innerHTML = state.selectedSeats.length
+      ? state.selectedSeats.map((s) => `<span class="pill pill-green">${s} · ₹${seatPrice(s)}</span>`).join("")
+      : `<span style="font-size:0.84rem;color:var(--text-muted);">Tap seats on the map to begin.</span>`;
+
+    document.getElementById("sumTickets").textContent = MM.formatMoney(tickets);
+    document.getElementById("sumSnacks").textContent = MM.formatMoney(snacks);
+    document.getElementById("sumFee").textContent = MM.formatMoney(fee);
+    document.getElementById("sumTax").textContent = MM.formatMoney(tax);
+    document.getElementById("sumTotal").textContent = MM.formatMoney(total);
+
+    const discRow = document.getElementById("discountRow");
+    if (discount > 0) {
+      discRow.style.display = "flex";
+      document.getElementById("sumDiscount").textContent = `-${MM.formatMoney(discount)}`;
+    } else {
+      discRow.style.display = "none";
+    }
+
+    const btn = document.getElementById("confirmBookingBtn");
+    btn.disabled = state.selectedSeats.length === 0;
+    btn.textContent = state.selectedSeats.length
+      ? `Confirm & Pay ${MM.formatMoney(total)}`
+      : "Select Seats to Continue";
+  }
+
+  function renderSeatMap() {
+    const screen = state.screen;
+    const rows = screen.rows || [];
+    const cols = Number(screen.cols || 10);
+    const booked = new Set(state.show.booked_seats || []);
+    const selected = new Set(state.selectedSeats);
+    const half = Math.floor(cols / 2);
+
+    const tierOrder = [
+      { key: "platinum", label: "Platinum Recliner" },
+      { key: "gold", label: "Gold Prime" },
+      { key: "silver", label: "Silver Standard" },
+    ];
+
+    let html = "";
+    tierOrder.forEach((tier) => {
+      const tierRows = (screen.seat_tiers && screen.seat_tiers[tier.key]) || [];
+      if (!tierRows.length) return;
+      const price = state.show.prices[tier.key] || 280;
+      html += `<div class="tier-heading"><span>${tier.label}</span><span>${MM.formatMoney(price)}</span></div>`;
+      tierRows.forEach((r) => {
+        if (!rows.includes(r)) return;
+        html += `<div class="seat-row"><span class="row-label">${r}</span>`;
+        for (let c = 1; c <= cols; c++) {
+          if (c === half + 1) html += `<span class="seat-aisle"></span>`;
+          const code = `${r}${c}`;
+          const isBooked = booked.has(code);
+          const isSel = selected.has(code);
+          html += `<button type="button" class="seat ${tier.key} ${isBooked ? "booked" : ""} ${isSel ? "selected" : ""}" data-seat="${code}" ${isBooked ? "disabled" : ""} title="${code} · ${tier.label} (${MM.formatMoney(price)})">${c}</button>`;
+        }
+        html += `<span class="row-label">${r}</span></div>`;
+      });
+    });
+
+    document.getElementById("seatMapContainer").innerHTML = html;
+  }
+
+  function renderSnacks() {
+    document.getElementById("snacksGrid").innerHTML = state.snacks
+      .map((sn) => `
+        <div class="snack-item">
+          <div>
+            <div style="font-weight:700;font-size:0.9rem;">${MM.escapeHtml(sn.name)}</div>
+            <div style="font-size:0.75rem;color:var(--text-muted);margin:0.15rem 0;">${MM.escapeHtml(sn.description)}</div>
+            <div style="font-size:0.82rem;color:var(--gold-bright);font-weight:700;">${MM.formatMoney(sn.price)} <span class="pill" style="font-size:0.62rem;padding:0.1rem 0.4rem;">${MM.escapeHtml(sn.tag)}</span></div>
+          </div>
+          <div class="qty-control">
+            <button type="button" class="qty-btn" data-snk="${sn.snack_id}" data-delta="-1">−</button>
+            <span id="qty-${sn.snack_id}" style="min-width:16px;text-align:center;font-weight:700;">0</span>
+            <button type="button" class="qty-btn" data-snk="${sn.snack_id}" data-delta="1">+</button>
+          </div>
+        </div>`)
+      .join("");
+  }
+
+  async function loadShow() {
+    try {
+      const res = await MM.api(`/api/shows/${showId}`);
+      state.show = res.show;
+      state.screen = res.screen;
+      state.snacks = res.snacks;
+      state.feePerTicket = res.convenience_fee_per_ticket;
+      state.gstRate = res.gst_rate;
+      renderSeatMap();
+      renderSnacks();
+      updateSummary();
+    } catch (err) {
+      MM.toast(err.message, "error");
+    }
+  }
+
+  document.getElementById("seatMapContainer").addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-seat]");
+    if (!btn || btn.disabled) return;
+    const code = btn.dataset.seat;
+    const idx = state.selectedSeats.indexOf(code);
+    if (idx >= 0) {
+      state.selectedSeats.splice(idx, 1);
+      btn.classList.remove("selected");
+    } else {
+      if (state.selectedSeats.length >= 8) {
+        return MM.toast("Maximum 8 seats can be booked per order.", "info");
+      }
+      state.selectedSeats.push(code);
+      state.selectedSeats.sort();
+      btn.classList.add("selected");
+    }
+    updateSummary();
+  });
+
+  document.getElementById("snacksGrid").addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-snk]");
+    if (!btn) return;
+    const id = btn.dataset.snk;
+    const delta = Number(btn.dataset.delta);
+    const next = Math.max(0, Math.min(10, (state.snackQty[id] || 0) + delta));
+    state.snackQty[id] = next;
+    document.getElementById(`qty-${id}`).textContent = next;
+    updateSummary();
+  });
+
+  document.getElementById("paymentMethods").addEventListener("click", (e) => {
+    const opt = e.target.closest("[data-pay]");
+    if (!opt) return;
+    state.paymentMethod = opt.dataset.pay;
+    document.querySelectorAll(".pay-option").forEach((b) => b.classList.toggle("active", b === opt));
+  });
+
+  document.getElementById("applyPromoBtn").addEventListener("click", async () => {
+    const code = document.getElementById("promoInput").value.trim().toUpperCase();
+    const { subtotal } = calcSubtotals();
+    const msgEl = document.getElementById("promoMsg");
+    if (!code) {
+      state.appliedPromo = null;
+      msgEl.textContent = "Try: MAGIC10, WEEKEND20, or FIRSTSHOW";
+      msgEl.style.color = "var(--text-muted)";
+      return updateSummary();
+    }
+    try {
+      const res = await MM.api("/api/promo/validate", {
+        method: "POST",
+        body: JSON.stringify({ code, subtotal }),
+      });
+      state.appliedPromo = { code: res.code, discount: res.discount, min_subtotal: 0 };
+      msgEl.textContent = `✓ Applied ${res.code}: saved ${MM.formatMoney(res.discount)}!`;
+      msgEl.style.color = "#6ee7b7";
+      MM.toast(`Promo ${res.code} applied!`, "success");
+      updateSummary();
+    } catch (err) {
+      state.appliedPromo = null;
+      msgEl.textContent = err.message;
+      msgEl.style.color = "#fda4af";
+      updateSummary();
+    }
+  });
+
+  document.getElementById("checkoutForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (!state.selectedSeats.length) return MM.toast("Please pick at least one seat.", "error");
+    const btn = document.getElementById("confirmBookingBtn");
+    btn.disabled = true;
+    btn.textContent = "Confirming Seats...";
+
+    const snacksPayload = Object.entries(state.snackQty)
+      .filter(([, q]) => q > 0)
+      .map(([snack_id, qty]) => ({ snack_id, qty }));
+
+    try {
+      const res = await MM.api("/api/bookings", {
+        method: "POST",
+        body: JSON.stringify({
+          show_id: showId,
+          seats: state.selectedSeats,
+          snacks: snacksPayload,
+          promo_code: state.appliedPromo ? state.appliedPromo.code : "",
+          customer_name: document.getElementById("custName").value.trim(),
+          customer_email: document.getElementById("custEmail").value.trim(),
+          customer_phone: document.getElementById("custPhone").value.trim(),
+          payment_method: state.paymentMethod,
+        }),
+      });
+      MM.toast("Booking confirmed! Redirecting to your e-ticket...", "success");
+      window.location.href = `/ticket/${res.booking.booking_id}`;
+    } catch (err) {
+      MM.toast(err.message, "error");
+      btn.disabled = false;
+      updateSummary();
+      loadShow();
+    }
+  });
+
+  loadShow();
+})();
+</script>
+{% endblock %}

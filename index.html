@@ -1,0 +1,368 @@
+{% extends "base.html" %}
+{% block title %}Movie Magic — Book Tickets, IMAX, 4DX &amp; Dolby Atmos{% endblock %}
+
+{% block content %}
+<!-- Hero Spotlight Carousel -->
+<section class="hero" id="heroSpotlight">
+  <div class="hero-bg" id="heroBg"></div>
+  <div class="hero-overlay"></div>
+  <div class="container hero-content">
+    <div>
+      <div class="hero-kicker">✦ FEATURED IN IMAX &amp; DOLBY ATMOS</div>
+      <h1 class="hero-title" id="heroTitle">Solaris Horizon</h1>
+      <div class="hero-meta" id="heroMeta">
+        <span class="pill pill-gold">★ 9.1 / 10</span>
+        <span class="pill">Sci-Fi · Adventure</span>
+        <span class="pill">2h 32m</span>
+        <span class="pill">UA 13+</span>
+      </div>
+      <p class="hero-desc" id="heroDesc">
+        When Earth's orbital relay detects an impossible solar ring awakening near Jupiter, mission commander Mira Vance leads a deep-space crew across frozen moons to intercept a signal left behind by a vanished civilization.
+      </p>
+      <div class="hero-cta">
+        <a id="heroBookBtn" href="/movies/mov-solaris" class="btn btn-primary btn-lg">🎟 Book Tickets</a>
+        <a id="heroDetailBtn" href="/movies/mov-solaris#showtimes" class="btn btn-secondary btn-lg">View Showtimes</a>
+      </div>
+      <div class="hero-switchers" id="heroSwitchers"></div>
+    </div>
+    <div class="hero-poster-card">
+      <img id="heroPosterImg" src="/static/images/poster_solaris.jpg" alt="Featured movie poster">
+    </div>
+  </div>
+</section>
+
+<!-- Quick Search & Filter Strip -->
+<section class="search-strip">
+  <div class="container">
+    <form class="search-card" id="movieFilterForm">
+      <input type="text" class="field-input" id="searchInput" placeholder="Search movies, directors, cast, or genres...">
+      <select class="field-select" id="genreFilter">
+        <option value="all">All Genres</option>
+        <option value="Sci-Fi">Sci-Fi</option>
+        <option value="Fantasy">Fantasy</option>
+        <option value="Action">Action</option>
+        <option value="Thriller">Thriller</option>
+        <option value="Romance">Romance</option>
+        <option value="Drama">Drama</option>
+        <option value="Animation">Animation</option>
+        <option value="Mystery">Mystery</option>
+      </select>
+      <select class="field-select" id="langFilter">
+        <option value="all">All Languages</option>
+        <option value="English">English</option>
+        <option value="Hindi">Hindi</option>
+      </select>
+      <select class="field-select" id="formatFilter">
+        <option value="all">All Formats</option>
+        <option value="IMAX">IMAX</option>
+        <option value="4DX">4DX</option>
+        <option value="Dolby Atmos">Dolby Atmos</option>
+        <option value="3D">3D</option>
+        <option value="2D">2D</option>
+      </select>
+      <button type="submit" class="btn btn-crimson">Find Shows</button>
+    </form>
+  </div>
+</section>
+
+<!-- Now Showing -->
+<section class="section" id="now-showing">
+  <div class="container">
+    <div class="section-header">
+      <div>
+        <div class="section-eyebrow">In Cinemas Today</div>
+        <h2 class="section-title">Now Showing</h2>
+      </div>
+      <div class="filter-chips" id="sortChips">
+        <button class="chip active" data-sort="rating">Top Rated</button>
+        <button class="chip" data-sort="newest">Latest Release</button>
+        <button class="chip" data-sort="title">A–Z</button>
+      </div>
+    </div>
+    <div class="movie-grid" id="nowShowingGrid">
+      <div style="grid-column:1/-1; text-align:center; padding:3rem;"><span class="spinner"></span></div>
+    </div>
+  </div>
+</section>
+
+<!-- Coming Soon -->
+<section class="section" id="coming-soon" style="padding-top:1.5rem;">
+  <div class="container">
+    <div class="section-header">
+      <div>
+        <div class="section-eyebrow">Premiering Soon</div>
+        <h2 class="section-title">Coming Soon</h2>
+      </div>
+      <span class="pill pill-sky">🔔 Enable SNS Release Reminders</span>
+    </div>
+    <div class="movie-grid" id="comingSoonGrid"></div>
+  </div>
+</section>
+
+<!-- Partner Theatres Preview -->
+<section class="section" style="padding-top:1.5rem;">
+  <div class="container">
+    <div class="section-header">
+      <div>
+        <div class="section-eyebrow">Curated Venues</div>
+        <h2 class="section-title">Signature Theatres</h2>
+      </div>
+      <a href="{{ url_for('theatres_page') }}" class="btn btn-secondary btn-sm">Explore All Theatres →</a>
+    </div>
+    <div class="theatre-grid" id="theatrePreviewGrid"></div>
+  </div>
+</section>
+
+<!-- Movie Magic Experience -->
+<section class="section" style="padding-top:1.5rem;">
+  <div class="container">
+    <div class="section-header">
+      <div>
+        <div class="section-eyebrow">Built On AWS Cloud Architecture</div>
+        <h2 class="section-title">Why Movie Magic</h2>
+      </div>
+    </div>
+    <div class="feature-grid">
+      <div class="card">
+        <div class="feature-icon">🎟</div>
+        <h3 style="margin-bottom:0.4rem;">Live Seat Inventory</h3>
+        <p style="font-size:0.88rem; color:var(--text-soft);">Interactive Platinum, Gold &amp; Silver seat maps backed by atomic DynamoDB conditional locking to prevent double bookings.</p>
+      </div>
+      <div class="card">
+        <div class="feature-icon">🔔</div>
+        <h3 style="margin-bottom:0.4rem;">Instant SNS Alerts</h3>
+        <p style="font-size:0.88rem; color:var(--text-soft);">Amazon SNS dispatches booking confirmations, cancellation refunds, and release reminders the moment events fire.</p>
+      </div>
+      <div class="card">
+        <div class="feature-icon">🍿</div>
+        <h3 style="margin-bottom:0.4rem;">Snacks &amp; Promo Codes</h3>
+        <p style="font-size:0.88rem; color:var(--text-soft);">Pre-order gourmet popcorn combos and apply <strong style="color:var(--gold);">MAGIC10</strong>, <strong style="color:var(--gold);">WEEKEND20</strong>, or <strong style="color:var(--gold);">FIRSTSHOW</strong> at checkout.</p>
+      </div>
+      <div class="card">
+        <div class="feature-icon">🛡</div>
+        <h3 style="margin-bottom:0.4rem;">Zero-Key IAM Security</h3>
+        <p style="font-size:0.88rem; color:var(--text-soft);">Designed for EC2 Instance Profiles with least-privilege IAM policies—no hardcoded AWS keys anywhere in the codebase.</p>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(() => {
+  let allMovies = [];
+  let featured = [];
+  let heroIdx = 0;
+  let currentSort = "rating";
+  let userWatchlist = new Set((window.MM_USER && window.MM_USER.watchlist) || []);
+  let userReminders = new Set((window.MM_USER && window.MM_USER.reminders) || []);
+
+  function updateHero(idx) {
+    if (!featured.length) return;
+    heroIdx = idx % featured.length;
+    const m = featured[heroIdx];
+    document.getElementById("heroTitle").textContent = m.title;
+    document.getElementById("heroDesc").textContent = m.synopsis;
+    document.getElementById("heroPosterImg").src = m.poster_url;
+    document.getElementById("heroPosterImg").alt = m.title;
+    document.getElementById("heroBg").style.backgroundImage = `url('${m.backdrop_url || m.poster_url}')`;
+    document.getElementById("heroBookBtn").href = `/movies/${m.movie_id}`;
+    document.getElementById("heroDetailBtn").href = `/movies/${m.movie_id}#showtimes`;
+    const hrs = Math.floor(m.duration_min / 60);
+    const mins = m.duration_min % 60;
+    document.getElementById("heroMeta").innerHTML = `
+      <span class="pill pill-gold">★ ${m.rating} / 10</span>
+      <span class="pill">${MM.escapeHtml((m.genres || [m.genre]).join(" · "))}</span>
+      <span class="pill">${hrs}h ${mins}m</span>
+      <span class="pill">${MM.escapeHtml(m.certificate)}</span>
+      <span class="pill pill-sky">${MM.escapeHtml((m.formats || [])[0] || "2D")}</span>`;
+    document.querySelectorAll(".hero-dot").forEach((btn, i) => {
+      btn.classList.toggle("active", i === heroIdx);
+    });
+  }
+
+  function renderMovieCard(m, isComingSoon = false) {
+    const saved = userWatchlist.has(m.movie_id);
+    const reminded = userReminders.has(m.movie_id);
+    const formats = (m.formats || []).slice(0, 3).map((f) => `<span class="pill" style="font-size:0.68rem;padding:0.15rem 0.5rem;">${MM.escapeHtml(f)}</span>`).join("");
+    const hrs = Math.floor(m.duration_min / 60);
+    const mins = m.duration_min % 60;
+    return `
+      <article class="movie-card">
+        <a href="/movies/${MM.escapeHtml(m.movie_id)}" class="poster-wrap">
+          <img src="${MM.escapeHtml(m.poster_url)}" alt="${MM.escapeHtml(m.title)}" loading="lazy">
+          <div class="poster-overlay">
+            <div class="poster-top">
+              <span class="rating-badge">★ ${m.rating}</span>
+              <button type="button" class="watch-btn ${saved ? "active" : ""}" data-watch="${MM.escapeHtml(m.movie_id)}" title="${saved ? "Remove from watchlist" : "Add to watchlist"}">${saved ? "♥" : "♡"}</button>
+            </div>
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <span class="pill" style="background:rgba(7,9,15,0.82);font-size:0.7rem;">${MM.escapeHtml(m.certificate)}</span>
+              <span class="pill" style="background:rgba(7,9,15,0.82);font-size:0.7rem;">${hrs}h ${mins}m</span>
+            </div>
+          </div>
+        </a>
+        <div class="movie-body">
+          <a href="/movies/${MM.escapeHtml(m.movie_id)}" class="movie-title">${MM.escapeHtml(m.title)}</a>
+          <div class="movie-sub">${MM.escapeHtml((m.genres || [m.genre]).join(" · "))} • ${MM.escapeHtml((m.languages || [m.language]).join(", "))}</div>
+          <div class="movie-formats">${formats}</div>
+          <div class="movie-footer">
+            ${isComingSoon
+              ? `<button type="button" class="btn ${reminded ? "btn-secondary" : "btn-primary"} btn-sm" style="flex:1;" data-remind="${MM.escapeHtml(m.movie_id)}">${reminded ? "✓ Reminder On" : "🔔 Remind Me"}</button>`
+              : `<a href="/movies/${MM.escapeHtml(m.movie_id)}#showtimes" class="btn btn-primary btn-sm" style="flex:1;">Book Tickets</a>`}
+            <a href="/movies/${MM.escapeHtml(m.movie_id)}" class="btn btn-ghost btn-sm">Info</a>
+          </div>
+        </div>
+      </article>`;
+  }
+
+  async function loadMovies() {
+    const q = document.getElementById("searchInput").value.trim();
+    const genre = document.getElementById("genreFilter").value;
+    const language = document.getElementById("langFilter").value;
+    const format = document.getElementById("formatFilter").value;
+    const params = new URLSearchParams({ sort: currentSort });
+    if (q) params.set("q", q);
+    if (genre !== "all") params.set("genre", genre);
+    if (language !== "all") params.set("language", language);
+    if (format !== "all") params.set("format", format);
+
+    try {
+      const res = await MM.api(`/api/movies?${params.toString()}`);
+      allMovies = res.movies;
+      const nowShowing = allMovies.filter((m) => m.status === "now_showing");
+      const comingSoon = allMovies.filter((m) => m.status === "coming_soon");
+
+      if (!featured.length && nowShowing.length) {
+        featured = nowShowing.filter((m) => m.featured);
+        if (!featured.length) featured = nowShowing.slice(0, 3);
+        document.getElementById("heroSwitchers").innerHTML = featured
+          .map((_, i) => `<button type="button" class="hero-dot ${i === 0 ? "active" : ""}" data-hero-idx="${i}" aria-label="Show featured movie ${i + 1}"></button>`)
+          .join("");
+        updateHero(0);
+        document.getElementById("heroSwitchers").addEventListener("click", (e) => {
+          const btn = e.target.closest("[data-hero-idx]");
+          if (btn) updateHero(Number(btn.dataset.heroIdx));
+        });
+      }
+
+      document.getElementById("nowShowingGrid").innerHTML = nowShowing.length
+        ? nowShowing.map((m) => renderMovieCard(m, false)).join("")
+        : `<div class="empty-state" style="grid-column:1/-1;">No movies match your selected filters. Try clearing your search.</div>`;
+
+      document.getElementById("comingSoonGrid").innerHTML = comingSoon.length
+        ? comingSoon.map((m) => renderMovieCard(m, true)).join("")
+        : `<div class="empty-state" style="grid-column:1/-1;">No upcoming releases match your filter.</div>`;
+    } catch (err) {
+      MM.toast(err.message, "error");
+    }
+  }
+
+  async function loadTheatres() {
+    try {
+      const city = MM.getSelectedCity();
+      const qs = city && city !== "all" ? `?city=${encodeURIComponent(city)}` : "";
+      const res = await MM.api(`/api/theatres${qs}`);
+      const list = res.theatres.slice(0, 3);
+      document.getElementById("theatrePreviewGrid").innerHTML = list.length
+        ? list.map((t) => `
+          <div class="card">
+            <div style="display:flex;justify-content:space-between;align-items:start;gap:0.75rem;margin-bottom:0.55rem;">
+              <div>
+                <h3 style="font-size:1.05rem;">${MM.escapeHtml(t.name)}</h3>
+                <div style="font-size:0.82rem;color:var(--text-muted);">${MM.escapeHtml(t.area)}, ${MM.escapeHtml(t.city)}</div>
+              </div>
+              <span class="rating-badge">★ ${t.rating}</span>
+            </div>
+            <div style="display:flex;flex-wrap:wrap;gap:0.35rem;margin:0.75rem 0 1rem;">
+              ${(t.amenities || []).slice(0, 4).map((a) => `<span class="pill" style="font-size:0.7rem;">${MM.escapeHtml(a)}</span>`).join("")}
+            </div>
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <span style="font-size:0.8rem;color:var(--text-soft);">${(t.screens || []).length} Premium Screens</span>
+              <a href="/theatres?city=${encodeURIComponent(t.city)}" class="btn btn-secondary btn-sm">See Shows</a>
+            </div>
+          </div>`).join("")
+        : `<div class="empty-state" style="grid-column:1/-1;">No theatres listed in this city yet.</div>`;
+    } catch (err) {
+      console.warn(err);
+    }
+  }
+
+  // Watchlist & Reminder delegated clicks
+  document.addEventListener("click", async (e) => {
+    const watchBtn = e.target.closest("[data-watch]");
+    if (watchBtn) {
+      e.preventDefault();
+      e.stopPropagation();
+      if (!window.MM_USER) {
+        MM.toast("Sign in to save movies to your watchlist.", "info");
+        setTimeout(() => (window.location.href = "/auth"), 850);
+        return;
+      }
+      try {
+        const res = await MM.api("/api/watchlist/toggle", {
+          method: "POST",
+          body: JSON.stringify({ movie_id: watchBtn.dataset.watch }),
+        });
+        userWatchlist = new Set(res.watchlist);
+        watchBtn.classList.toggle("active", res.added);
+        watchBtn.textContent = res.added ? "♥" : "♡";
+        MM.toast(res.message, "success");
+      } catch (err) {
+        MM.toast(err.message, "error");
+      }
+      return;
+    }
+
+    const remindBtn = e.target.closest("[data-remind]");
+    if (remindBtn) {
+      e.preventDefault();
+      if (!window.MM_USER) {
+        MM.toast("Sign in to enable SNS release reminders.", "info");
+        setTimeout(() => (window.location.href = "/auth"), 850);
+        return;
+      }
+      try {
+        const res = await MM.api("/api/reminders/toggle", {
+          method: "POST",
+          body: JSON.stringify({ movie_id: remindBtn.dataset.remind }),
+        });
+        userReminders = new Set(res.reminders);
+        remindBtn.textContent = res.enabled ? "✓ Reminder On" : "🔔 Remind Me";
+        remindBtn.classList.toggle("btn-secondary", res.enabled);
+        remindBtn.classList.toggle("btn-primary", !res.enabled);
+        MM.toast(res.message, "success");
+      } catch (err) {
+        MM.toast(err.message, "error");
+      }
+    }
+  });
+
+  document.getElementById("movieFilterForm").addEventListener("submit", (e) => {
+    e.preventDefault();
+    loadMovies();
+    document.getElementById("now-showing").scrollIntoView({ behavior: "smooth" });
+  });
+  ["genreFilter", "langFilter", "formatFilter"].forEach((id) => {
+    document.getElementById(id).addEventListener("change", loadMovies);
+  });
+  document.getElementById("sortChips").addEventListener("click", (e) => {
+    const chip = e.target.closest("[data-sort]");
+    if (!chip) return;
+    currentSort = chip.dataset.sort;
+    document.querySelectorAll("#sortChips .chip").forEach((c) => c.classList.toggle("active", c === chip));
+    loadMovies();
+  });
+  window.addEventListener("mm:citychange", loadTheatres);
+
+  loadMovies();
+  loadTheatres();
+
+  // Gentle auto-rotate featured hero spotlight
+  setInterval(() => {
+    if (featured.length > 1) updateHero(heroIdx + 1);
+  }, 7500);
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,390 @@
+{% extends "base.html" %}
+{% block title %}Admin Studio — Movie Magic{% endblock %}
+
+{% block content %}
+<section class="section">
+  <div class="container">
+    <div class="section-header">
+      <div>
+        <div class="section-eyebrow">Cinema Operations Console</div>
+        <h1 class="section-title">Admin Studio</h1>
+      </div>
+      <div style="display:flex;gap:0.6rem;flex-wrap:wrap;">
+        <button class="btn btn-primary btn-sm" id="addMovieBtn">+ Add Movie</button>
+        <button class="btn btn-secondary btn-sm" id="addTheatreBtn">+ Add Theatre</button>
+        <button class="btn btn-secondary btn-sm" id="addShowBtn">+ Schedule Show</button>
+      </div>
+    </div>
+
+    <div class="tabs" id="adminTabs">
+      <button class="tab-btn active" data-tab="overview">📊 Overview</button>
+      <button class="tab-btn" data-tab="movies">🎬 Movies</button>
+      <button class="tab-btn" data-tab="theatres">🏛 Theatres</button>
+      <button class="tab-btn" data-tab="shows">🗓 Shows</button>
+      <button class="tab-btn" data-tab="bookings">🎟 Bookings</button>
+      <button class="tab-btn" data-tab="sns">🔔 SNS &amp; AWS</button>
+    </div>
+
+    <div id="admin-overview"></div>
+    <div id="admin-movies" style="display:none;"></div>
+    <div id="admin-theatres" style="display:none;"></div>
+    <div id="admin-shows" style="display:none;"></div>
+    <div id="admin-bookings" style="display:none;"></div>
+    <div id="admin-sns" style="display:none;"></div>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(() => {
+  let cache = { movies: [], theatres: [], shows: [], bookings: [] };
+
+  function switchTab(name) {
+    document.querySelectorAll("#adminTabs .tab-btn").forEach((b) => b.classList.toggle("active", b.dataset.tab === name));
+    ["overview", "movies", "theatres", "shows", "bookings", "sns"].forEach((t) => {
+      document.getElementById(`admin-${t}`).style.display = t === name ? "block" : "none";
+    });
+  }
+
+  document.getElementById("adminTabs").addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-tab]");
+    if (btn) switchTab(btn.dataset.tab);
+  });
+
+  async function loadOverview() {
+    const res = await MM.api("/api/admin/overview");
+    const k = res.kpis;
+    const maxRev = Math.max(1, ...res.movie_revenue.map((m) => m.revenue));
+    document.getElementById("admin-overview").innerHTML = `
+      <div class="kpi-grid">
+        <div class="kpi-card"><div class="kpi-label">Box Office Revenue</div><div class="kpi-value" style="color:var(--gold-bright);">${MM.formatMoney(k.total_revenue)}</div><div class="kpi-sub">${k.confirmed_bookings} confirmed bookings</div></div>
+        <div class="kpi-card"><div class="kpi-label">Seat Occupancy</div><div class="kpi-value">${k.occupancy_pct}%</div><div class="kpi-sub">Across ${k.active_shows} active shows</div></div>
+        <div class="kpi-card"><div class="kpi-label">Catalog</div><div class="kpi-value">${k.active_movies}</div><div class="kpi-sub">+${k.coming_soon_movies} coming soon</div></div>
+        <div class="kpi-card"><div class="kpi-label">Partner Theatres</div><div class="kpi-value">${k.theatres_count}</div><div class="kpi-sub">${k.users_count} registered users</div></div>
+        <div class="kpi-card"><div class="kpi-label">SNS Alerts Sent</div><div class="kpi-value">${k.notifications_count}</div><div class="kpi-sub">${res.diagnostics.mode === "aws" ? "Amazon SNS Live" : "Local Simulation"}</div></div>
+      </div>
+
+      <div class="booking-layout">
+        <div class="card">
+          <h3 style="margin-bottom:1rem;">Revenue by Movie</h3>
+          ${res.movie_revenue.length
+            ? res.movie_revenue.map((m) => `
+              <div class="bar-row">
+                <div style="display:flex;justify-content:space-between;font-size:0.86rem;">
+                  <span><strong>${MM.escapeHtml(m.title)}</strong> (${m.tickets} tickets)</span>
+                  <span style="color:var(--gold-bright);font-weight:700;">${MM.formatMoney(m.revenue)}</span>
+                </div>
+                <div class="bar-track"><div class="bar-fill" style="width:${Math.round((m.revenue / maxRev) * 100)}%;"></div></div>
+              </div>`).join("")
+            : `<p style="color:var(--text-muted);">No confirmed bookings yet.</p>`}
+        </div>
+        <div class="card">
+          <h3 style="margin-bottom:0.85rem;">AWS Runtime Health</h3>
+          <div class="summary-line"><span>Mode</span><span class="pill ${res.diagnostics.mode === "aws" ? "pill-green" : "pill-gold"}">${MM.escapeHtml(res.diagnostics.mode.toUpperCase())}</span></div>
+          <div class="summary-line"><span>Region</span><span>${MM.escapeHtml(res.diagnostics.aws_region)}</span></div>
+          <div class="summary-line"><span>SNS Topic</span><span>${res.diagnostics.sns_topic_configured ? "Configured" : "Simulated Locally"}</span></div>
+          <p style="font-size:0.78rem;color:var(--text-muted);margin-top:0.75rem;">${MM.escapeHtml(res.diagnostics.mode_reason)}</p>
+        </div>
+      </div>`;
+  }
+
+  async function loadMovies() {
+    const res = await MM.api("/api/movies?sort=title");
+    cache.movies = res.movies;
+    document.getElementById("admin-movies").innerHTML = `
+      <div class="table-wrap"><table class="data-table">
+        <thead><tr><th>Movie</th><th>Genre / Lang</th><th>Status</th><th>Rating</th><th>Release</th><th>Actions</th></tr></thead>
+        <tbody>${cache.movies.map((m) => `
+          <tr>
+            <td><div style="display:flex;align-items:center;gap:0.75rem;"><img src="${MM.escapeHtml(m.poster_url)}" style="width:36px;height:52px;object-fit:cover;border-radius:6px;"><div><strong>${MM.escapeHtml(m.title)}</strong><div style="font-size:0.74rem;color:var(--text-muted);">${m.duration_min}m · ${MM.escapeHtml(m.certificate)}</div></div></div></td>
+            <td>${MM.escapeHtml(m.genre)}<div style="font-size:0.74rem;color:var(--text-muted);">${MM.escapeHtml((m.formats || []).join(", "))}</div></td>
+            <td><span class="pill ${m.status === "now_showing" ? "pill-green" : "pill-sky"}">${m.status === "now_showing" ? "Now Showing" : "Coming Soon"}</span></td>
+            <td>★ ${m.rating}</td>
+            <td>${MM.escapeHtml(m.release_date)}</td>
+            <td style="white-space:nowrap;">
+              <button class="btn btn-ghost btn-sm" data-edit-movie="${m.movie_id}">Edit</button>
+              <button class="btn btn-danger btn-sm" data-del-movie="${m.movie_id}">Delete</button>
+            </td>
+          </tr>`).join("")}</tbody>
+      </table></div>`;
+  }
+
+  async function loadTheatres() {
+    const res = await MM.api("/api/theatres");
+    cache.theatres = res.theatres;
+    document.getElementById("admin-theatres").innerHTML = `
+      <div class="table-wrap"><table class="data-table">
+        <thead><tr><th>Theatre</th><th>City</th><th>Screens</th><th>Amenities</th><th>Actions</th></tr></thead>
+        <tbody>${cache.theatres.map((t) => `
+          <tr>
+            <td><strong>${MM.escapeHtml(t.name)}</strong><div style="font-size:0.74rem;color:var(--text-muted);">${MM.escapeHtml(t.address)}</div></td>
+            <td>${MM.escapeHtml(t.city)}</td>
+            <td>${(t.screens || []).length}</td>
+            <td>${(t.amenities || []).slice(0, 3).map((a) => `<span class="pill" style="font-size:0.68rem;">${MM.escapeHtml(a)}</span>`).join(" ")}</td>
+            <td><button class="btn btn-danger btn-sm" data-del-theatre="${t.theatre_id}">Delete</button></td>
+          </tr>`).join("")}</tbody>
+      </table></div>`;
+  }
+
+  async function loadShows() {
+    const res = await MM.api("/api/shows?include_cancelled=1");
+    cache.shows = res.shows;
+    document.getElementById("admin-shows").innerHTML = `
+      <div class="table-wrap"><table class="data-table">
+        <thead><tr><th>Movie</th><th>Theatre</th><th>Date / Time</th><th>Format</th><th>Seats</th><th>Status</th><th>Actions</th></tr></thead>
+        <tbody>${cache.shows.slice(0, 60).map((s) => `
+          <tr>
+            <td><strong>${MM.escapeHtml(s.movie_title || s.movie_id)}</strong></td>
+            <td>${MM.escapeHtml(s.theatre_name)}<div style="font-size:0.74rem;color:var(--text-muted);">${MM.escapeHtml(s.screen_name)}</div></td>
+            <td>${s.show_date} · <strong>${MM.escapeHtml(s.show_time)}</strong></td>
+            <td>${MM.escapeHtml(s.format)}</td>
+            <td>${(s.booked_seats || []).length} / ${s.total_seats} (${s.occupancy_pct}%)</td>
+            <td><span class="pill ${s.status === "active" ? "pill-green" : s.status === "cancelled" ? "pill-red" : "pill-gold"}">${s.status}</span></td>
+            <td style="white-space:nowrap;">
+              ${s.status !== "cancelled" ? `<button class="btn btn-ghost btn-sm" data-cancel-show="${s.show_id}">Cancel</button>` : ""}
+              <button class="btn btn-danger btn-sm" data-del-show="${s.show_id}">Delete</button>
+            </td>
+          </tr>`).join("")}</tbody>
+      </table></div>`;
+  }
+
+  async function loadBookings() {
+    const res = await MM.api("/api/bookings?scope=all");
+    cache.bookings = res.bookings;
+    document.getElementById("admin-bookings").innerHTML = `
+      <div class="table-wrap"><table class="data-table">
+        <thead><tr><th>Code</th><th>Guest</th><th>Movie / Show</th><th>Seats</th><th>Amount</th><th>Status</th><th>Action</th></tr></thead>
+        <tbody>${cache.bookings.map((b) => `
+          <tr>
+            <td><a href="/ticket/${b.booking_id}" style="font-family:monospace;color:var(--gold-bright);font-weight:700;">${MM.escapeHtml(b.booking_code)}</a></td>
+            <td>${MM.escapeHtml(b.customer_name)}<div style="font-size:0.74rem;color:var(--text-muted);">${MM.escapeHtml(b.customer_email)}</div></td>
+            <td><strong>${MM.escapeHtml(b.movie_title)}</strong><div style="font-size:0.74rem;color:var(--text-muted);">${b.show_date} · ${b.show_time}</div></td>
+            <td>${MM.escapeHtml((b.seats || []).join(", "))}</td>
+            <td><strong>${MM.formatMoney(b.total_amount)}</strong></td>
+            <td><span class="pill ${b.status === "confirmed" ? "pill-green" : "pill-red"}">${b.status}</span></td>
+            <td><a href="/ticket/${b.booking_id}" class="btn btn-secondary btn-sm">Open</a></td>
+          </tr>`).join("")}</tbody>
+      </table></div>`;
+  }
+
+  async function loadSNS() {
+    const [health, notifs] = await Promise.all([MM.api("/api/health"), MM.api("/api/notifications?scope=all")]);
+    document.getElementById("admin-sns").innerHTML = `
+      <div class="booking-layout" style="margin-bottom:1.5rem;">
+        <div class="card">
+          <h3 style="margin-bottom:0.85rem;">Broadcast SNS Announcement</h3>
+          <form id="snsBroadcastForm" style="display:flex;flex-direction:column;gap:0.8rem;">
+            <div><label class="field-label">Subject</label><input type="text" id="snsSubj" class="field-input" placeholder="e.g., Midnight IMAX Premiere Added!" required></div>
+            <div><label class="field-label">Event Type</label>
+              <select id="snsType" class="field-select">
+                <option value="ADMIN_ANNOUNCEMENT">ADMIN_ANNOUNCEMENT</option>
+                <option value="MOVIE_ADDED">MOVIE_ADDED</option>
+                <option value="OFFER_PROMOTION">OFFER_PROMOTION</option>
+              </select>
+            </div>
+            <div><label class="field-label">Message Body</label><textarea id="snsMsg" class="field-textarea" rows="3" placeholder="Message delivered to all Amazon SNS subscribers (or simulated locally)..." required></textarea></div>
+            <button type="submit" class="btn btn-primary">Publish to SNS</button>
+          </form>
+        </div>
+        <div class="card">
+          <h3 style="margin-bottom:0.75rem;">DynamoDB Tables &amp; AWS Config</h3>
+          <div style="font-size:0.84rem;display:flex;flex-direction:column;gap:0.45rem;">
+            ${Object.entries(health.tables).map(([k, v]) => `<div class="summary-line"><span style="text-transform:capitalize;">${k}</span><code style="color:var(--gold-bright);">${MM.escapeHtml(v)}</code></div>`).join("")}
+          </div>
+          <div style="margin-top:0.85rem;font-size:0.76rem;color:var(--text-muted);">
+            Mode: <strong>${health.mode.toUpperCase()}</strong> · IAM Credential Chain (No hardcoded keys)
+          </div>
+        </div>
+      </div>
+
+      <div class="table-wrap"><table class="data-table">
+        <thead><tr><th>Event</th><th>Subject</th><th>Recipient</th><th>Channel</th><th>Status</th><th>Timestamp</th></tr></thead>
+        <tbody>${notifs.notifications.map((n) => `
+          <tr>
+            <td><span class="pill pill-gold" style="font-size:0.7rem;">${MM.escapeHtml(n.event_type)}</span></td>
+            <td><strong>${MM.escapeHtml(n.subject)}</strong><div style="font-size:0.75rem;color:var(--text-muted);">${MM.escapeHtml(n.message.slice(0, 90))}${n.message.length > 90 ? "…" : ""}</div></td>
+            <td>${MM.escapeHtml(n.recipient_email || "broadcast")}</td>
+            <td>${n.channel === "aws_sns" ? "Amazon SNS" : "Local Sim"}</td>
+            <td><span class="pill ${n.status === "delivered" ? "pill-green" : "pill-sky"}">${MM.escapeHtml(n.status)}</span></td>
+            <td style="white-space:nowrap;">${MM.formatTimestamp(n.created_at)}</td>
+          </tr>`).join("")}</tbody>
+      </table></div>`;
+
+    document.getElementById("snsBroadcastForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      try {
+        const res = await MM.api("/api/notifications/broadcast", {
+          method: "POST",
+          body: JSON.stringify({
+            subject: document.getElementById("snsSubj").value.trim(),
+            event_type: document.getElementById("snsType").value,
+            message: document.getElementById("snsMsg").value.trim(),
+          }),
+        });
+        MM.toast(res.message, "success");
+        loadSNS();
+        loadOverview();
+      } catch (err) {
+        MM.toast(err.message, "error");
+      }
+    });
+  }
+
+  function openMovieModal(existing = null) {
+    MM.openModal(
+      existing ? `Edit Movie — ${existing.title}` : "Add New Movie",
+      `<form id="movieModalForm" class="form-grid">
+        <div class="form-full"><label class="field-label">Title</label><input class="field-input" name="title" value="${MM.escapeHtml(existing ? existing.title : "")}" required></div>
+        <div class="form-full"><label class="field-label">Tagline</label><input class="field-input" name="tagline" value="${MM.escapeHtml(existing ? existing.tagline : "")}"></div>
+        <div><label class="field-label">Genres (comma separated)</label><input class="field-input" name="genres" value="${MM.escapeHtml(existing ? (existing.genres || [existing.genre]).join(", ") : "Sci-Fi, Drama")}"></div>
+        <div><label class="field-label">Languages</label><input class="field-input" name="languages" value="${MM.escapeHtml(existing ? (existing.languages || [existing.language]).join(", ") : "English, Hindi")}"></div>
+        <div><label class="field-label">Formats</label><input class="field-input" name="formats" value="${MM.escapeHtml(existing ? (existing.formats || []).join(", ") : "IMAX, Dolby Atmos, 2D")}"></div>
+        <div><label class="field-label">Status</label><select class="field-select" name="status"><option value="now_showing" ${!existing || existing.status === "now_showing" ? "selected" : ""}>Now Showing</option><option value="coming_soon" ${existing && existing.status === "coming_soon" ? "selected" : ""}>Coming Soon</option></select></div>
+        <div><label class="field-label">Duration (min)</label><input type="number" class="field-input" name="duration_min" value="${existing ? existing.duration_min : 135}"></div>
+        <div><label class="field-label">Rating (1–10)</label><input type="number" step="0.1" max="10" min="1" class="field-input" name="rating" value="${existing ? existing.rating : 8.5}"></div>
+        <div><label class="field-label">Certificate</label><input class="field-input" name="certificate" value="${MM.escapeHtml(existing ? existing.certificate : "UA 13+")}"></div>
+        <div><label class="field-label">Release Date</label><input type="date" class="field-input" name="release_date" value="${existing ? existing.release_date : new Date().toISOString().slice(0, 10)}"></div>
+        <div><label class="field-label">Director</label><input class="field-input" name="director" value="${MM.escapeHtml(existing ? existing.director : "")}"></div>
+        <div><label class="field-label">Poster URL</label><input class="field-input" name="poster_url" value="${MM.escapeHtml(existing ? existing.poster_url : "/static/images/poster_solaris.jpg")}"></div>
+        <div class="form-full"><label class="field-label">Cast (comma separated)</label><input class="field-input" name="cast" value="${MM.escapeHtml(existing ? (existing.cast || []).join(", ") : "")}"></div>
+        <div class="form-full"><label class="field-label">Synopsis</label><textarea class="field-textarea" rows="3" name="synopsis">${MM.escapeHtml(existing ? existing.synopsis : "")}</textarea></div>
+        <div class="form-full" style="display:flex;justify-content:flex-end;gap:0.65rem;margin-top:0.5rem;">
+          <button type="button" class="btn btn-ghost" onclick="MM.closeModal()">Cancel</button>
+          <button type="submit" class="btn btn-primary">${existing ? "Save Changes" : "Create Movie"}</button>
+        </div>
+      </form>`
+    );
+
+    document.getElementById("movieModalForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const body = Object.fromEntries(fd.entries());
+      try {
+        const res = await MM.api(existing ? `/api/movies/${existing.movie_id}` : "/api/movies", {
+          method: existing ? "PUT" : "POST",
+          body: JSON.stringify(body),
+        });
+        MM.closeModal();
+        MM.toast(res.message, "success");
+        loadAll();
+      } catch (err) {
+        MM.toast(err.message, "error");
+      }
+    });
+  }
+
+  document.getElementById("addMovieBtn").addEventListener("click", () => openMovieModal(null));
+
+  document.getElementById("addTheatreBtn").addEventListener("click", () => {
+    MM.openModal(
+      "Add Partner Theatre",
+      `<form id="theatreModalForm" class="form-grid">
+        <div class="form-full"><label class="field-label">Theatre Name</label><input class="field-input" name="name" required></div>
+        <div><label class="field-label">City</label><input class="field-input" name="city" value="Mumbai" required></div>
+        <div><label class="field-label">Area / Locality</label><input class="field-input" name="area" placeholder="Juhu"></div>
+        <div class="form-full"><label class="field-label">Full Address</label><input class="field-input" name="address"></div>
+        <div><label class="field-label">Amenities (comma separated)</label><input class="field-input" name="amenities" value="Dolby Atmos, Recliner, Valet Parking"></div>
+        <div><label class="field-label">Primary Screen Format</label><input class="field-input" name="screen_format" value="Dolby Atmos"></div>
+        <div class="form-full" style="display:flex;justify-content:flex-end;gap:0.65rem;">
+          <button type="button" class="btn btn-ghost" onclick="MM.closeModal()">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Theatre</button>
+        </div>
+      </form>`
+    );
+    document.getElementById("theatreModalForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      try {
+        const res = await MM.api("/api/theatres", {
+          method: "POST",
+          body: JSON.stringify(Object.fromEntries(new FormData(e.target).entries())),
+        });
+        MM.closeModal();
+        MM.toast(res.message, "success");
+        loadAll();
+      } catch (err) {
+        MM.toast(err.message, "error");
+      }
+    });
+  });
+
+  document.getElementById("addShowBtn").addEventListener("click", () => {
+    const movieOpts = cache.movies.map((m) => `<option value="${m.movie_id}">${MM.escapeHtml(m.title)}</option>`).join("");
+    const thOpts = cache.theatres.map((t) => `<option value="${t.theatre_id}">${MM.escapeHtml(t.name)} (${MM.escapeHtml(t.city)})</option>`).join("");
+    MM.openModal(
+      "Schedule New Show",
+      `<form id="showModalForm" class="form-grid">
+        <div><label class="field-label">Movie</label><select class="field-select" name="movie_id">${movieOpts}</select></div>
+        <div><label class="field-label">Theatre</label><select class="field-select" name="theatre_id">${thOpts}</select></div>
+        <div><label class="field-label">Date</label><input type="date" class="field-input" name="show_date" value="${new Date().toISOString().slice(0, 10)}" required></div>
+        <div><label class="field-label">Showtime (e.g. 07:30 PM)</label><input class="field-input" name="show_time" value="07:30 PM" required></div>
+        <div><label class="field-label">Format</label><select class="field-select" name="format"><option>IMAX 3D</option><option>Dolby Atmos</option><option>4DX</option><option>2D</option></select></div>
+        <div><label class="field-label">Language</label><select class="field-select" name="language"><option>English</option><option>Hindi</option></select></div>
+        <div><label class="field-label">Platinum ₹</label><input type="number" class="field-input" name="price_platinum" value="460"></div>
+        <div><label class="field-label">Gold ₹</label><input type="number" class="field-input" name="price_gold" value="320"></div>
+        <div><label class="field-label">Silver ₹</label><input type="number" class="field-input" name="price_silver" value="200"></div>
+        <div class="form-full" style="display:flex;justify-content:flex-end;gap:0.65rem;">
+          <button type="button" class="btn btn-ghost" onclick="MM.closeModal()">Cancel</button>
+          <button type="submit" class="btn btn-primary">Publish Show</button>
+        </div>
+      </form>`
+    );
+    document.getElementById("showModalForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      try {
+        const res = await MM.api("/api/shows", {
+          method: "POST",
+          body: JSON.stringify(Object.fromEntries(new FormData(e.target).entries())),
+        });
+        MM.closeModal();
+        MM.toast(res.message, "success");
+        loadAll();
+      } catch (err) {
+        MM.toast(err.message, "error");
+      }
+    });
+  });
+
+  document.addEventListener("click", async (e) => {
+    const editM = e.target.closest("[data-edit-movie]");
+    if (editM) {
+      const m = cache.movies.find((x) => x.movie_id === editM.dataset.editMovie);
+      if (m) openMovieModal(m);
+      return;
+    }
+    const delM = e.target.closest("[data-del-movie]");
+    if (delM && confirm("Delete this movie and all its scheduled shows?")) {
+      const res = await MM.api(`/api/movies/${delM.dataset.delMovie}`, { method: "DELETE" });
+      MM.toast(res.message, "info");
+      loadAll();
+      return;
+    }
+    const delT = e.target.closest("[data-del-theatre]");
+    if (delT && confirm("Delete this theatre and all its shows?")) {
+      const res = await MM.api(`/api/theatres/${delT.dataset.delTheatre}`, { method: "DELETE" });
+      MM.toast(res.message, "info");
+      loadAll();
+      return;
+    }
+    const cancelS = e.target.closest("[data-cancel-show]");
+    if (cancelS && confirm("Cancel this show and trigger SNS refund alerts to affected guests?")) {
+      const res = await MM.api(`/api/shows/${cancelS.dataset.cancelShow}`, { method: "PUT", body: JSON.stringify({ status: "cancelled" }) });
+      MM.toast(res.message, "info");
+      loadAll();
+      return;
+    }
+    const delS = e.target.closest("[data-del-show]");
+    if (delS && confirm("Permanently remove this show?")) {
+      const res = await MM.api(`/api/shows/${delS.dataset.delShow}`, { method: "DELETE" });
+      MM.toast(res.message, "info");
+      loadAll();
+    }
+  });
+
+  async function loadAll() {
+    await Promise.all([loadOverview(), loadMovies(), loadTheatres(), loadShows(), loadBookings(), loadSNS()]);
+  }
+  loadAll();
+})();
+</script>
+{% endblock %}

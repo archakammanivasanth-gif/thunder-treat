@@ -1,0 +1,131 @@
+{% extends "base.html" %}
+{% block title %}E-Ticket {{ booking.booking_code }} — Movie Magic{% endblock %}
+
+{% block content %}
+<section class="section">
+  <div class="container">
+    <div style="text-align:center;margin-bottom:1.75rem;" class="no-print">
+      {% if booking.status == 'confirmed' %}
+        <span class="pill pill-green" style="font-size:0.82rem;padding:0.35rem 0.9rem;">✓ BOOKING CONFIRMED</span>
+        <h1 style="margin-top:0.65rem;font-family:'Cinzel',serif;">Your Digital E-Ticket</h1>
+        <p style="color:var(--text-soft);margin-top:0.3rem;">Present this QR stub at the auditorium entrance. Confirmation sent to <strong>{{ booking.customer_email }}</strong>.</p>
+      {% else %}
+        <span class="pill pill-red" style="font-size:0.82rem;padding:0.35rem 0.9rem;">BOOKING CANCELLED</span>
+        <h1 style="margin-top:0.65rem;font-family:'Cinzel',serif;">Cancelled Ticket Receipt</h1>
+        <p style="color:var(--text-soft);margin-top:0.3rem;">Seats have been released. Refund of <strong>₹{{ booking.refund_amount }}</strong> has been initiated.</p>
+      {% endif %}
+    </div>
+
+    <div class="ticket-shell" id="ticketPrintable">
+      <div class="ticket-main">
+        <div style="display:flex;justify-content:space-between;align-items:start;gap:1rem;">
+          <div>
+            <div style="font-size:0.74rem;letter-spacing:0.14em;color:var(--gold);text-transform:uppercase;font-weight:700;">Movie Magic Admit Pass</div>
+            <h2 style="font-family:'Cinzel',serif;font-size:1.75rem;margin-top:0.25rem;">{{ booking.movie_title }}</h2>
+            <div style="display:flex;flex-wrap:wrap;gap:0.4rem;margin-top:0.45rem;">
+              <span class="pill pill-gold">{{ booking.format }}</span>
+              <span class="pill pill-sky">{{ booking.language }}</span>
+              <span class="pill {% if booking.status == 'confirmed' %}pill-green{% else %}pill-red{% endif %}">{{ booking.status|upper }}</span>
+            </div>
+          </div>
+          {% if booking.movie_poster %}
+            <img src="{{ booking.movie_poster }}" alt="{{ booking.movie_title }}" style="width:72px;height:108px;border-radius:10px;object-fit:cover;border:1px solid var(--border);flex-shrink:0;">
+          {% endif %}
+        </div>
+
+        <div class="ticket-meta-grid">
+          <div class="meta-kv"><div class="k">Theatre</div><div class="v">{{ booking.theatre_name }}</div></div>
+          <div class="meta-kv"><div class="k">Screen &amp; City</div><div class="v">{{ booking.screen_name }} · {{ booking.city }}</div></div>
+          <div class="meta-kv"><div class="k">Date</div><div class="v">{{ booking.show_date }}</div></div>
+          <div class="meta-kv"><div class="k">Showtime</div><div class="v" style="color:var(--gold-bright);">{{ booking.show_time }}</div></div>
+          <div class="meta-kv"><div class="k">Seats ({{ booking.seats|length }})</div><div class="v" style="color:#6ee7b7;">{{ booking.seats|join(', ') }}</div></div>
+          <div class="meta-kv"><div class="k">Guest</div><div class="v">{{ booking.customer_name }}</div></div>
+        </div>
+
+        {% if booking.snacks %}
+          <div style="margin-bottom:1rem;">
+            <div style="font-size:0.74rem;text-transform:uppercase;letter-spacing:0.08em;color:var(--text-muted);margin-bottom:0.35rem;">Pre-Ordered Snacks</div>
+            <div style="display:flex;flex-wrap:wrap;gap:0.4rem;">
+              {% for sn in booking.snacks %}
+                <span class="pill">{{ sn.qty }}× {{ sn.name }} (₹{{ sn.line_total }})</span>
+              {% endfor %}
+            </div>
+          </div>
+        {% endif %}
+
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.75rem;font-size:0.86rem;">
+          <span style="color:var(--text-muted);">Paid via {{ booking.payment_method }}{% if booking.promo_code %} · Promo {{ booking.promo_code }}{% endif %}</span>
+          <span style="font-size:1.25rem;font-weight:800;color:var(--gold-bright);">Total ₹{{ booking.total_amount }}</span>
+        </div>
+      </div>
+
+      <div class="ticket-stub">
+        <div class="qr-frame" id="ticketQrBox"></div>
+        <div style="font-size:0.72rem;text-transform:uppercase;letter-spacing:0.12em;color:var(--text-muted);">Booking Code</div>
+        <div style="font-family:monospace;font-size:1.35rem;font-weight:800;letter-spacing:0.08em;color:var(--gold-bright);margin:0.2rem 0 0.75rem;">{{ booking.booking_code }}</div>
+        <p style="font-size:0.74rem;color:var(--text-muted);max-width:190px;">Arrive 15 minutes early for smooth auditorium entry.</p>
+      </div>
+    </div>
+
+    <!-- Action Bar -->
+    <div class="no-print" style="display:flex;flex-wrap:wrap;justify-content:center;gap:0.75rem;margin-top:1.75rem;">
+      <button type="button" class="btn btn-primary" onclick="window.print()">🖨 Print / Save PDF</button>
+      <a href="/api/bookings/{{ booking.booking_id }}/ics" class="btn btn-secondary">📅 Add to Calendar</a>
+      <button type="button" class="btn btn-secondary" id="resendNotifBtn">🔔 Resend SNS Alert</button>
+      <a href="{{ url_for('bookings_page') }}" class="btn btn-ghost">My Bookings</a>
+      {% if booking.status == 'confirmed' %}
+        <button type="button" class="btn btn-danger" id="cancelBookingBtn">Cancel Booking</button>
+      {% endif %}
+    </div>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(() => {
+  const bookingId = {{ booking.booking_id|tojson }};
+  const bookingCode = {{ booking.booking_code|tojson }};
+  const totalAmount = {{ booking.total_amount|tojson }};
+
+  document.getElementById("ticketQrBox").innerHTML = MM.renderTicketQR(bookingCode, 148);
+
+  const resendBtn = document.getElementById("resendNotifBtn");
+  if (resendBtn) {
+    resendBtn.addEventListener("click", async () => {
+      try {
+        const res = await MM.api(`/api/bookings/${bookingId}/resend-notification`, { method: "POST" });
+        MM.toast(res.message, "success");
+      } catch (err) {
+        MM.toast(err.message, "error");
+      }
+    });
+  }
+
+  const cancelBtn = document.getElementById("cancelBookingBtn");
+  if (cancelBtn) {
+    cancelBtn.addEventListener("click", () => {
+      const estRefund = Math.round(totalAmount * 0.85);
+      MM.openModal(
+        "Cancel Booking",
+        `<p style="color:var(--text-soft);margin-bottom:1.1rem;">Are you sure you want to cancel ticket <strong>${MM.escapeHtml(bookingCode)}</strong>? Your seats will be released immediately and an estimated refund of <strong style="color:var(--gold-bright);">${MM.formatMoney(estRefund)}</strong> (85% cancellation policy) will be initiated.</p>
+        <div style="display:flex;justify-content:flex-end;gap:0.65rem;">
+          <button type="button" class="btn btn-ghost" onclick="MM.closeModal()">Keep Ticket</button>
+          <button type="button" class="btn btn-danger" id="confirmCancelBtn">Yes, Cancel &amp; Refund</button>
+        </div>`
+      );
+      document.getElementById("confirmCancelBtn").addEventListener("click", async () => {
+        try {
+          const res = await MM.api(`/api/bookings/${bookingId}/cancel`, { method: "POST" });
+          MM.closeModal();
+          MM.toast(res.message, "success");
+          setTimeout(() => window.location.reload(), 900);
+        } catch (err) {
+          MM.toast(err.message, "error");
+        }
+      });
+    });
+  }
+})();
+</script>
+{% endblock %}
